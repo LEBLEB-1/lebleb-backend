@@ -1,0 +1,11 @@
+PLATFORM_ADMINS = "PlatformAdmins"
+MODERATORS = "Moderators"
+REGISTERED_USERS = "RegisteredUsers"
+APPROVED_SELLERS = "ApprovedSellers"
+
+ROLE_GROUP_NAMES = (
+    PLATFORM_ADMINS,
+    MODERATORS,
+    REGISTERED_USERS,
+    APPROVED_SELLERS,
+)
