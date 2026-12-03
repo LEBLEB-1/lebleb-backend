@@ -16,8 +16,18 @@ from .models import Listing
 class ListingWriteSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.filter(is_active=True),
+        error_messages={
+            "does_not_exist": "Choose an existing active category UUID.",
+            "incorrect_type": "Provide a category UUID.",
+        },
     )
-    area = serializers.PrimaryKeyRelatedField(queryset=Area.objects.all())
+    area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.all(),
+        error_messages={
+            "does_not_exist": "Choose an existing area UUID from GET /api/v1/areas/.",
+            "incorrect_type": "Provide an area UUID.",
+        },
+    )
     price = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -39,6 +49,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             "quantity_unit",
             "latitude",
             "longitude",
+            "location_details",
             "duration_minutes",
             "category",
             "area",
@@ -59,6 +70,7 @@ class ListingUpdateSerializer(ListingWriteSerializer):
             "quantity_unit",
             "latitude",
             "longitude",
+            "location_details",
             "category",
             "area",
         )
@@ -85,6 +97,7 @@ class ListingReadSerializer(serializers.ModelSerializer):
             "quantity_unit",
             "latitude",
             "longitude",
+            "location_details",
             "status",
             "duration_minutes",
             "created_at",
