@@ -65,6 +65,7 @@ class Listing(UUIDModel):
             MaxValueValidator(Decimal("180")),
         ],
     )
+    location_details = models.CharField(max_length=250, blank=True)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
