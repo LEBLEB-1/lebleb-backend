@@ -6,14 +6,11 @@ from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
-from apps.auth.accounts.permissions import (
-    IsModeratorOrPlatformAdmin,
-    IsRegisteredUser,
-)
-from apps.auth.accounts.roles import MODERATORS, PLATFORM_ADMINS
-from apps.common.authorization import user_has_any_role
+from apps.auth.accounts.permissions import IsRegisteredUser
+from apps.common.exceptions import APIErrorResponseMixin
 
 from .models import SellerApplication, SellerProfile
+from .permissions import CanReviewSellerApplication
 from .serializers import (
     ReviewSellerApplicationSerializer,
     SellerApplicationSerializer,
@@ -22,10 +19,12 @@ from .serializers import (
 from .services import review_seller_application
 
 
-class SellerProfileViewSet(ReadOnlyModelViewSet):
+class SellerProfileViewSet(APIErrorResponseMixin, ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     serializer_class = SellerProfileSerializer
-    queryset = SellerProfile.objects.select_related("user")
+    queryset = SellerProfile.objects.filter(
+        approval_status=SellerProfile.ApprovalStatus.APPROVED
+    ).select_related("user", "area")
 
 
 @extend_schema_view(
@@ -41,14 +40,17 @@ class SellerProfileViewSet(ReadOnlyModelViewSet):
     )
 )
 class SellerApplicationViewSet(
+    APIErrorResponseMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
     GenericViewSet,
 ):
+    not_found_error_code = "seller_application_not_found"
     queryset = SellerApplication.objects.select_related(
-        "applicant",
+        "user",
         "reviewed_by",
+        "area",
     )
     serializer_class = SellerApplicationSerializer
 
@@ -56,19 +58,17 @@ class SellerApplicationViewSet(
         if self.action == "create":
             permission_classes = [IsRegisteredUser]
         elif self.action == "review":
-            permission_classes = [IsModeratorOrPlatformAdmin]
+            permission_classes = [CanReviewSellerApplication]
         else:
             permission_classes = [IsAuthenticated]
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if user_has_any_role(
-            self.request.user,
-            (MODERATORS, PLATFORM_ADMINS),
-        ):
+        user = self.request.user
+        if user.is_superuser or user.has_perm("sellers.view_seller_applications"):
             return queryset
-        return queryset.filter(applicant=self.request.user)
+        return queryset.filter(user=user)
 
     def get_serializer_class(self):
         if self.action == "review":
