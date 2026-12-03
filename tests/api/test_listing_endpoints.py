@@ -21,6 +21,7 @@ def create_seller(username):
         display_name=username,
         seller_type="individual",
         public_phone="+251911111111",
+        approval_status=SellerProfile.ApprovalStatus.APPROVED,
     )
     return user, profile
 
@@ -34,6 +35,7 @@ def listing_payload(category, area):
         "quantity_unit": "kg",
         "latitude": "9.030000",
         "longitude": "38.740000",
+        "location_details": "Near Bole Medhanialem",
         "duration_minutes": 60,
         "category": str(category.pk),
         "area": str(area.pk),
@@ -96,6 +98,7 @@ def test_public_discovery_and_owner_listing_lifecycle():
         HTTP_IDEMPOTENCY_KEY="create-tomatoes-1",
     )
     assert create_response.status_code == 201
+    assert create_response.data["location_details"] == "Near Bole Medhanialem"
     created = Listing.objects.get(pk=create_response.data["id"])
     assert created.status == Listing.Status.ACTIVE
     assert created.expires_at == created.created_at + timedelta(minutes=60)
@@ -169,6 +172,34 @@ def test_registered_user_cannot_create_a_listing():
     )
 
     assert response.status_code == 403
+    assert response.data["error"]["code"] == "permission_denied"
+    assert "approved sellers" in response.data["error"]["message"]
+
+
+@pytest.mark.django_db
+def test_listing_create_returns_clear_error_for_unknown_area():
+    seller, _ = create_seller("unknown-area-seller")
+    category = Category.objects.create(name="Produce", slug="unknown-area-produce")
+    client = APIClient()
+    client.force_authenticate(user=seller)
+    payload = listing_payload(category, Area.objects.create(
+        name="Temporary",
+        area_type="district",
+    ))
+    payload["area"] = "ec55f2a4-83d9-4ad3-aa11-1faacc0982d1"
+
+    response = client.post(
+        "/api/v1/listings/",
+        payload,
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="unknown-area-listing",
+    )
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "validation_error"
+    assert response.data["error"]["details"]["area"][0] == (
+        "Choose an existing area UUID from GET /api/v1/areas/."
+    )
 
 
 @pytest.mark.django_db
