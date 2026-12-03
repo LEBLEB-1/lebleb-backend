@@ -23,7 +23,7 @@ def user_with_role(username, role):
 @pytest.mark.django_db
 def test_application_approval_report_and_audited_suspension_flow():
     applicant = user_with_role("applicant", "RegisteredUsers")
-    moderator = user_with_role("moderator", "Moderators")
+    moderator = user_with_role("platform-admin", "PlatformAdmins")
     reporter = user_with_role("reporter", "RegisteredUsers")
     applicant_client = APIClient()
     applicant_client.force_authenticate(user=applicant)
@@ -31,10 +31,10 @@ def test_application_approval_report_and_audited_suspension_flow():
     application_response = applicant_client.post(
         "/api/v1/seller-applications/",
         {
-            "display_name": "Fresh Market",
+            "proposed_display_name": "Fresh Market",
             "seller_type": "business",
             "business_name": "Fresh Market PLC",
-            "public_phone": "+251911111111",
+            "contact_phone": "+251911111111",
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY="application-applicant-1",
@@ -45,10 +45,10 @@ def test_application_approval_report_and_audited_suspension_flow():
     application_replay = applicant_client.post(
         "/api/v1/seller-applications/",
         {
-            "display_name": "Fresh Market",
+            "proposed_display_name": "Fresh Market",
             "seller_type": "business",
             "business_name": "Fresh Market PLC",
-            "public_phone": "+251911111111",
+            "contact_phone": "+251911111111",
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY="application-applicant-1",
@@ -59,7 +59,7 @@ def test_application_approval_report_and_audited_suspension_flow():
     assert (
         applicant_client.post(
             f"/api/v1/seller-applications/{application_id}/review/",
-            {"decision": "approve", "review_note": "Verified"},
+            {"decision": "approve", "review_notes": "Verified"},
             format="json",
         ).status_code
         == 403
@@ -69,7 +69,7 @@ def test_application_approval_report_and_audited_suspension_flow():
     moderator_client.force_authenticate(user=moderator)
     approval_response = moderator_client.post(
         f"/api/v1/seller-applications/{application_id}/review/",
-        {"decision": "approve", "review_note": "Verified seller"},
+        {"decision": "approve", "review_notes": "Verified seller"},
         format="json",
     )
     assert approval_response.status_code == 200
