@@ -1,7 +1,7 @@
 # Lebleb backend
 
 Django REST Framework backend for the Ethiopia-focused Lebleb marketplace.
-This modular monolith includes the ERD models, session authentication, Group
+This modular monolith includes the ERD models, JWT authentication, Group
 based role authorization, seller approval, listing lifecycle, reporting, and
 moderation API workflows.
 
@@ -31,14 +31,15 @@ moderation API workflows.
   coordinates are stored as validated latitude/longitude decimals without
   spatial indexing or radius queries. The health endpoint checks process
   availability only and does not claim that PostgreSQL is reachable.
-- Authentication uses Django username/password and CSRF-protected session
-  cookies. Phone verification/OTP, bearer tokens, password recovery, uploads,
+- API authentication uses short-lived JWT Bearer access tokens and rotating,
+  revocable refresh tokens. Phone verification/OTP, password recovery, uploads,
   and spatial radius search are not implemented in this stage.
 
 ## Current model inventory
 
 - Accounts: `User`; role groups are Django Groups, not separate role tables.
-- Sellers: `SellerApplication` and `SellerProfile`.
+- Sellers: `SellerApplication` and `SellerProfile`; PlatformAdmins with
+  application-specific Django permissions approve or reject applications.
 - Taxonomy and locations: `Category` and hierarchical `Area`.
 - Listings: `Listing`, `ListingImage`, and `ListingStatusHistory`.
 - Moderation: `Report` and `AuditEvent`.
@@ -160,12 +161,19 @@ libraries are required.
 
 ## API endpoints and roles
 
-- Authentication: `GET auth/csrf/`, `POST auth/register/`, `POST auth/login/`,
-  `POST auth/logout/`, and `GET auth/me/`.
-- Public discovery: read-only categories, areas, seller profiles, and active,
-  unexpired listings. Listing browsing supports category/area filters, text
-  search, and ordering. Public coordinates are approximate.
-- Seller workflows: registered users submit applications; moderators/platform
+- Authentication: `POST auth/register/`, `POST auth/login/`,
+  `POST auth/token/refresh/`, `POST auth/token/verify/`, `POST auth/logout/`,
+  and `GET auth/me/`.
+- Public discovery: public read endpoints for categories, areas, seller
+  profiles, and active/unexpired listings. Listing browsing supports
+  category/area filters, text
+  search, and ordering. `GET /api/v1/discovery/summary/` combines active
+  categories and a filtered, paginated listing page for discovery screens.
+  Public coordinates are approximate.
+- Areas: PlatformAdmins/Owner can add hierarchical locations at
+  `POST /api/v1/areas/`; sellers select the returned area UUID when creating a
+  listing.
+- Seller workflows: registered users submit applications; authorized platform
   admins approve or reject them. Approved sellers create and edit their own
   listings and use explicit `mark-sold` and `withdraw` actions.
 - Moderation: registered users submit reasoned listing reports; moderators and
@@ -196,10 +204,13 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/categories/
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/listings/
 ```
 
-For session-based writes, call `GET /api/v1/auth/csrf/` first, keep the session
-cookie, and send its `csrfToken` value in the `X-CSRFToken` header. Fetch a new
-CSRF token after login because Django rotates it. Swagger is also available at
-`http://127.0.0.1:8000/api/docs/`.
+Use Postman Authorization → Bearer Token with the `access` token from
+`POST /api/v1/auth/login/`. Refresh tokens using
+`POST /api/v1/auth/token/refresh/`; token rotation returns a replacement refresh
+token that must be saved. Logout requires the access token plus its refresh
+token in the JSON body. API clients do not need a CSRF cookie; Django admin and
+browser-session forms retain CSRF protection. See
+[the complete API/Postman contract](docs/api/api_endpoints_contract.md).
 
 The initial `accounts` migration is at
 `apps/auth/accounts/migrations/0001_initial.py`. The added phone and timestamp
