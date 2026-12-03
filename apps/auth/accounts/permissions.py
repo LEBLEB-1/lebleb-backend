@@ -22,10 +22,12 @@ class IsModerator(IsInRole):
 
 class IsRegisteredUser(IsInRole):
     group_name = REGISTERED_USERS
+    message = "Use an account with the RegisteredUsers role for this action."
 
 
 class IsApprovedSeller(IsInRole):
     group_name = APPROVED_SELLERS
+    message = "Only approved sellers can create or change listings."
 
 
 class IsModeratorOrPlatformAdmin(BasePermission):
