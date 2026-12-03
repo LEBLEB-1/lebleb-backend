@@ -2,9 +2,8 @@ from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import mixins, serializers, status
+from rest_framework import mixins, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
@@ -12,9 +11,11 @@ from rest_framework.viewsets import GenericViewSet
 from apps.auth.accounts.permissions import IsApprovedSeller
 from apps.auth.accounts.roles import MODERATORS, PLATFORM_ADMINS
 from apps.common.authorization import user_has_any_role
+from apps.common.exceptions import APIErrorResponseMixin
 from apps.common.idempotency import get_idempotency_key
 
 from .models import Listing
+from .queries import apply_listing_filters, base_listing_queryset
 from .serializers import (
     ListingCreateSerializer,
     ListingReadSerializer,
@@ -24,6 +25,7 @@ from .services import create_listing, mark_listing_sold, update_listing, withdra
 
 
 class ListingViewSet(
+    APIErrorResponseMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
@@ -41,12 +43,7 @@ class ListingViewSet(
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
-        queryset = Listing.objects.select_related(
-            "seller",
-            "seller__user",
-            "category",
-            "area",
-        )
+        queryset = base_listing_queryset()
         user = self.request.user
         if user_has_any_role(user, (MODERATORS, PLATFORM_ADMINS)):
             pass
@@ -54,6 +51,7 @@ class ListingViewSet(
             public_listings = Q(
                 status=Listing.Status.ACTIVE,
                 expires_at__gt=timezone.now(),
+                seller__approval_status="approved",
             )
             owner_only_action = self.action in (
                 "update",
@@ -71,29 +69,10 @@ class ListingViewSet(
                 queryset = queryset.filter(public_listings)
 
         if self.action == "list":
-            category = self.request.query_params.get("category")
-            area = self.request.query_params.get("area")
-            search = self.request.query_params.get("q")
-            if category:
-                category_id = serializers.UUIDField().run_validation(category)
-                queryset = queryset.filter(category_id=category_id)
-            if area:
-                area_id = serializers.UUIDField().run_validation(area)
-                queryset = queryset.filter(area_id=area_id)
-            if search:
-                queryset = queryset.filter(
-                    Q(title__icontains=search)
-                    | Q(description__icontains=search)
-                )
-            ordering = self.request.query_params.get("ordering")
-            if ordering:
-                allowed_ordering = {"created_at", "expires_at", "price"}
-                field = ordering.removeprefix("-")
-                if field not in allowed_ordering:
-                    raise ValidationError(
-                        {"ordering": "Use created_at, expires_at, or price."}
-                    )
-                queryset = queryset.order_by(ordering)
+            queryset = apply_listing_filters(
+                queryset,
+                self.request.query_params,
+            )
         return queryset
 
     def get_serializer_class(self):
