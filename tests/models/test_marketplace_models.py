@@ -47,18 +47,19 @@ def test_diagram_models_create_and_link_through_the_marketplace_flow():
     category = Category.objects.create(name="Produce", slug="produce")
     area = Area.objects.create(name="Addis Ababa", area_type="city")
     application = SellerApplication.objects.create(
-        applicant=applicant,
-        display_name="Fresh Market",
+        user=applicant,
+        proposed_display_name="Fresh Market",
         seller_type="business",
         business_name="Fresh Market PLC",
-        public_phone="+251911111111",
+        contact_phone="+251911111111",
     )
     profile = SellerProfile.objects.create(
         user=applicant,
-        display_name=application.display_name,
+        display_name=application.proposed_display_name,
         seller_type=application.seller_type,
         business_name=application.business_name,
-        public_phone=application.public_phone,
+        public_phone=application.contact_phone,
+        approval_status=SellerProfile.ApprovalStatus.APPROVED,
     )
     listing = Listing.objects.create(
         seller=profile,
@@ -93,7 +94,7 @@ def test_diagram_models_create_and_link_through_the_marketplace_flow():
         reason="Incorrect details",
     )
 
-    assert application.applicant == profile.user
+    assert application.user == profile.user
     assert listing.seller == profile
     assert image.listing == listing
     assert status_change.listing == listing
