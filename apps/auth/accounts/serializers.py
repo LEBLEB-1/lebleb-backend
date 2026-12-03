@@ -4,19 +4,14 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .services import register_user
 
 
 User = get_user_model()
-
-
-class CsrfTokenSerializer(serializers.Serializer):
-    csrfToken = serializers.CharField()
-
-
-class EmptySerializer(serializers.Serializer):
-    pass
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -76,9 +71,34 @@ class RegistrationSerializer(serializers.Serializer):
         return register_user(**validated_data)
 
 
-class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
-    password = serializers.CharField(
-        trim_whitespace=False,
-        style={"input_type": "password"},
-    )
+class LoginSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = UserSerializer(
+            self.user,
+            context=self.context,
+        ).data
+        return data
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(write_only=True)
+
+    def validate_refresh(self, value):
+        try:
+            refresh = RefreshToken(value)
+        except TokenError as exc:
+            raise serializers.ValidationError(
+                "Refresh token is invalid, expired, or revoked."
+            ) from exc
+
+        request = self.context["request"]
+        if refresh.get("user_id") != str(request.user.pk):
+            raise serializers.ValidationError(
+                "Refresh token does not belong to the authenticated user."
+            )
+        self.refresh_token = refresh
+        return value
+
+    def revoke(self):
+        self.refresh_token.blacklist()
