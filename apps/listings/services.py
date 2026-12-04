@@ -20,12 +20,14 @@ def create_listing(seller_user, listing_data, idempotency_key):
         raise PermissionDenied("An approved-seller role is required.")
 
     def create():
-        try:
-            seller = SellerProfile.objects.get(user=seller_user)
-        except SellerProfile.DoesNotExist as exc:
+        seller = SellerProfile.objects.filter(user=seller_user).first()
+        if (
+            seller is None
+            or seller.approval_status != SellerProfile.ApprovalStatus.APPROVED
+        ):
             raise PermissionDenied(
-                "An approved seller profile is required."
-            ) from exc
+                "An active approved seller profile is required."
+            )
 
         created_at = timezone.now()
         duration = timedelta(minutes=listing_data["duration_minutes"])
@@ -65,8 +67,7 @@ def create_listing(seller_user, listing_data, idempotency_key):
 
 @transaction.atomic
 def update_listing(listing_id, actor, changes):
-    if not user_has_any_role(actor, (APPROVED_SELLERS,)):
-        raise PermissionDenied("An approved-seller role is required.")
+    _require_approved_seller(actor)
     listing = _get_locked_listing(listing_id)
     _require_owner(listing, actor)
     _require_active(listing)
@@ -155,8 +156,7 @@ def _transition_owned_listing(
     reason,
     sold=False,
 ):
-    if not user_has_any_role(actor, (APPROVED_SELLERS,)):
-        raise PermissionDenied("An approved-seller role is required.")
+    _require_approved_seller(actor)
     listing = _get_locked_listing(listing_id)
     _require_owner(listing, actor)
     _require_active(listing)
@@ -189,11 +189,21 @@ def _get_locked_listing(listing_id):
     try:
         return (
             Listing.objects.select_for_update()
-            .select_related("seller", "category", "area")
+            .select_related("seller", "category")
             .get(pk=listing_id)
         )
     except Listing.DoesNotExist as exc:
         raise NotFound("Listing not found.") from exc
+
+
+def _require_approved_seller(actor):
+    if not user_has_any_role(actor, (APPROVED_SELLERS,)):
+        raise PermissionDenied("An approved-seller role is required.")
+    if not SellerProfile.objects.filter(
+        user=actor,
+        approval_status=SellerProfile.ApprovalStatus.APPROVED,
+    ).exists():
+        raise PermissionDenied("An active approved seller profile is required.")
 
 
 def _require_owner(listing, actor):
