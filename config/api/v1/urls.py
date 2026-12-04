@@ -1,7 +1,14 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.auth.accounts.management_views import (
+    ManagedUserDetailView,
+    ManagedUserListView,
+    ManagedUserRoleView,
+    ManagedUserStatusView,
+)
 from apps.auth.accounts.urls import urlpatterns as auth_urlpatterns
+from apps.auth.sellers.management_views import ManagedSellerViewSet
 from apps.auth.sellers.views import SellerApplicationViewSet, SellerProfileViewSet
 from apps.categories.views import CategoryViewSet
 from apps.listings.discovery_views import DiscoverySummaryAPIView
@@ -14,6 +21,11 @@ router = DefaultRouter()
 router.register("categories", CategoryViewSet, basename="category")
 router.register("areas", AreaViewSet, basename="area")
 router.register("sellers", SellerProfileViewSet, basename="seller")
+router.register(
+    "management/sellers",
+    ManagedSellerViewSet,
+    basename="managed-seller",
+)
 router.register(
     "seller-applications",
     SellerApplicationViewSet,
@@ -30,6 +42,22 @@ router.register(
 urlpatterns = [
     path("", include("apps.common.urls")),
     path("auth/", include((auth_urlpatterns, "accounts"))),
+    path("management/users/", ManagedUserListView.as_view(), name="managed-user-list"),
+    path(
+        "management/users/<uuid:user_id>/",
+        ManagedUserDetailView.as_view(),
+        name="managed-user-detail",
+    ),
+    path(
+        "management/users/<uuid:user_id>/status/",
+        ManagedUserStatusView.as_view(),
+        name="managed-user-status",
+    ),
+    path(
+        "management/users/<uuid:user_id>/roles/",
+        ManagedUserRoleView.as_view(),
+        name="managed-user-roles",
+    ),
     path(
         "discovery/summary/",
         DiscoverySummaryAPIView.as_view(),
