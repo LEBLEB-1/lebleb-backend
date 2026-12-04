@@ -10,7 +10,6 @@ from rest_framework.test import APIClient
 from apps.auth.sellers.models import SellerApplication, SellerProfile
 from apps.categories.models import Category
 from apps.listings.models import Listing, ListingStatusHistory
-from apps.locations.models import Area
 from apps.moderation.models import AuditEvent, Report
 
 
@@ -78,7 +77,6 @@ def test_application_approval_report_and_audited_suspension_flow():
     profile = SellerProfile.objects.get(user=applicant)
 
     category = Category.objects.create(name="Household", slug="household")
-    area = Area.objects.create(name="Addis Ababa", area_type="city")
     listing_response = applicant_client.post(
         "/api/v1/listings/",
         {
@@ -87,11 +85,9 @@ def test_application_approval_report_and_audited_suspension_flow():
             "price": "300.00",
             "quantity_available": "1.000",
             "quantity_unit": "item",
-            "latitude": "9.030000",
-            "longitude": "38.740000",
+            "location_details": "Near the household market",
             "duration_minutes": 60,
             "category": str(category.pk),
-            "area": str(area.pk),
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY="listing-applicant-1",

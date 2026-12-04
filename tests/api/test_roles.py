@@ -11,6 +11,7 @@ from apps.auth.accounts.permissions import (
     IsRegisteredUser,
 )
 from apps.auth.accounts.roles import ROLE_GROUP_NAMES
+from apps.auth.sellers.models import SellerProfile
 
 
 @pytest.mark.django_db
@@ -21,18 +22,35 @@ def test_role_groups_are_created_by_migrations():
 
 
 @pytest.mark.django_db
-def test_superuser_requires_explicit_platform_role_membership():
+def test_platform_owner_superuser_has_all_role_permissions():
     user = get_user_model().objects.create_superuser(
-        username="unassigned-superuser",
+        username="platform-owner",
         password="Secure-Password-483!",
     )
-    permission = IsPlatformAdmin()
+    SellerProfile.objects.create(
+        user=user,
+        display_name="Platform Owner Seller",
+        seller_type="individual",
+        public_phone="+251911111111",
+        approval_status=SellerProfile.ApprovalStatus.APPROVED,
+    )
     request = SimpleNamespace(user=user)
 
-    assert not permission.has_permission(request, view=None)
+    for permission_class in (
+        IsPlatformAdmin,
+        IsModerator,
+        IsRegisteredUser,
+        IsApprovedSeller,
+    ):
+        assert permission_class().has_permission(request, view=None)
 
+
+@pytest.mark.django_db
+def test_platform_admin_inherits_moderator_permission():
+    user = get_user_model().objects.create_user(username="moderator-admin")
     user.groups.add(Group.objects.get(name="PlatformAdmins"))
-    assert permission.has_permission(request, view=None)
+
+    assert IsModerator().has_permission(SimpleNamespace(user=user), view=None)
 
 
 @pytest.mark.django_db
@@ -62,6 +80,14 @@ def test_role_permission_requires_its_own_group(
     )
 
     user.groups.add(role)
+    if role_name == "ApprovedSellers":
+        SellerProfile.objects.create(
+            user=user,
+            display_name="Role Test Seller",
+            seller_type="individual",
+            public_phone="+251911111111",
+            approval_status=SellerProfile.ApprovalStatus.APPROVED,
+        )
     assert permission.has_permission(request, view=None)
 
     user.groups.set([other_group])
