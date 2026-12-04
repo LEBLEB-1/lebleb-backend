@@ -1,14 +1,10 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.auth.sellers.serializers import SellerProfileSerializer
 from apps.categories.models import Category
 from apps.categories.serializers import CategorySerializer
-from apps.locations.models import Area
-from apps.locations.serializers import AreaSerializer
 
 from .models import Listing
 
@@ -21,13 +17,6 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             "incorrect_type": "Provide a category UUID.",
         },
     )
-    area = serializers.PrimaryKeyRelatedField(
-        queryset=Area.objects.all(),
-        error_messages={
-            "does_not_exist": "Choose an existing area UUID from GET /api/v1/areas/.",
-            "incorrect_type": "Provide an area UUID.",
-        },
-    )
     price = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -38,6 +27,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
         decimal_places=3,
         min_value=Decimal("0"),
     )
+    location_details = serializers.CharField(max_length=250, allow_blank=False)
 
     class Meta:
         model = Listing
@@ -47,13 +37,23 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             "price",
             "quantity_available",
             "quantity_unit",
-            "latitude",
-            "longitude",
             "location_details",
             "duration_minutes",
             "category",
-            "area",
         )
+
+    def validate(self, attrs):
+        retired_fields = {"latitude", "longitude", "area"}.intersection(
+            self.initial_data
+        )
+        if retired_fields:
+            raise serializers.ValidationError(
+                {
+                    field: "This field is no longer supported; provide location_details."
+                    for field in sorted(retired_fields)
+                }
+            )
+        return attrs
 
 
 class ListingCreateSerializer(ListingWriteSerializer):
@@ -68,20 +68,14 @@ class ListingUpdateSerializer(ListingWriteSerializer):
             "price",
             "quantity_available",
             "quantity_unit",
-            "latitude",
-            "longitude",
             "location_details",
             "category",
-            "area",
         )
 
 
 class ListingReadSerializer(serializers.ModelSerializer):
     seller = SellerProfileSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
-    area = AreaSerializer(read_only=True)
-    latitude = serializers.SerializerMethodField()
-    longitude = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -89,14 +83,11 @@ class ListingReadSerializer(serializers.ModelSerializer):
             "id",
             "seller",
             "category",
-            "area",
             "title",
             "description",
             "price",
             "quantity_available",
             "quantity_unit",
-            "latitude",
-            "longitude",
             "location_details",
             "status",
             "duration_minutes",
@@ -104,23 +95,3 @@ class ListingReadSerializer(serializers.ModelSerializer):
             "expires_at",
             "sold_at",
         )
-
-    @extend_schema_field(OpenApiTypes.STR)
-    def get_latitude(self, listing):
-        return self._format_coordinate(listing.latitude, listing)
-
-    @extend_schema_field(OpenApiTypes.STR)
-    def get_longitude(self, listing):
-        return self._format_coordinate(listing.longitude, listing)
-
-    def _format_coordinate(self, value, listing):
-        request = self.context.get("request")
-        is_owner = bool(
-            request
-            and request.user.is_authenticated
-            and listing.seller.user_id == request.user.pk
-        )
-        if is_owner:
-            return format(value, "f")
-        approximate = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        return format(approximate, "f")
