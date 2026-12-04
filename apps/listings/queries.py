@@ -12,7 +12,6 @@ def base_listing_queryset() -> QuerySet[Listing]:
         "seller",
         "seller__user",
         "category",
-        "area",
     )
 
 
@@ -21,6 +20,7 @@ def public_listing_queryset() -> QuerySet[Listing]:
         status=Listing.Status.ACTIVE,
         expires_at__gt=timezone.now(),
         seller__approval_status="approved",
+        seller__user__is_active=True,
     )
 
 
@@ -29,15 +29,11 @@ def apply_listing_filters(
     params: QueryDict,
 ) -> QuerySet[Listing]:
     category = params.get("category")
-    area = params.get("area")
     search = params.get("q")
 
     if category:
         category_id = serializers.UUIDField().run_validation(category)
         queryset = queryset.filter(category_id=category_id)
-    if area:
-        area_id = serializers.UUIDField().run_validation(area)
-        queryset = queryset.filter(area_id=area_id)
     if search:
         queryset = queryset.filter(
             Q(title__icontains=search) | Q(description__icontains=search)

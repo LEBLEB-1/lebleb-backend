@@ -52,6 +52,7 @@ class ListingViewSet(
                 status=Listing.Status.ACTIVE,
                 expires_at__gt=timezone.now(),
                 seller__approval_status="approved",
+                seller__user__is_active=True,
             )
             owner_only_action = self.action in (
                 "update",

@@ -37,12 +37,6 @@ class DiscoverySummaryAPIView(APIView):
                 description="Filter by category UUID.",
             ),
             OpenApiParameter(
-                "area",
-                OpenApiTypes.UUID,
-                OpenApiParameter.QUERY,
-                description="Filter by area UUID.",
-            ),
-            OpenApiParameter(
                 "q",
                 OpenApiTypes.STR,
                 OpenApiParameter.QUERY,

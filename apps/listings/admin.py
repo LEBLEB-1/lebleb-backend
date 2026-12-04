@@ -8,8 +8,13 @@ from .models import Listing, ListingImage, ListingStatusHistory
 @admin.register(Listing)
 class ListingAdmin(ReadOnlyModelAdmin):
     list_display = ("title", "seller", "category", "status", "expires_at")
-    list_filter = ("status", "category", "area")
-    search_fields = ("title", "description", "seller__display_name")
+    list_filter = ("status", "category")
+    search_fields = (
+        "title",
+        "description",
+        "location_details",
+        "seller__display_name",
+    )
     readonly_fields = ("created_at",)
 
 
