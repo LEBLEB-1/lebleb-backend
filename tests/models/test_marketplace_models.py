@@ -10,7 +10,6 @@ from django.utils import timezone
 from apps.auth.sellers.models import SellerApplication, SellerProfile
 from apps.categories.models import Category
 from apps.listings.models import Listing, ListingImage, ListingStatusHistory
-from apps.locations.models import Area
 from apps.moderation.models import Report
 
 
@@ -45,7 +44,6 @@ def test_diagram_models_create_and_link_through_the_marketplace_flow():
     applicant = User.objects.create_user(username="seller")
     moderator = User.objects.create_user(username="moderator")
     category = Category.objects.create(name="Produce", slug="produce")
-    area = Area.objects.create(name="Addis Ababa", area_type="city")
     application = SellerApplication.objects.create(
         user=applicant,
         proposed_display_name="Fresh Market",
@@ -64,13 +62,11 @@ def test_diagram_models_create_and_link_through_the_marketplace_flow():
     listing = Listing.objects.create(
         seller=profile,
         category=category,
-        area=area,
         title="Tomatoes",
         price=Decimal("100.00"),
         quantity_available=Decimal("5.000"),
         quantity_unit="kg",
-        latitude=Decimal("9.030000"),
-        longitude=Decimal("38.740000"),
+        location_details="Near the market",
         duration_minutes=60,
         expires_at=timezone.now(),
     )
@@ -121,13 +117,11 @@ def test_listing_rejects_negative_price_and_quantity(field, value):
     listing_data = {
         "seller": profile,
         "category": Category.objects.create(name="Food", slug=f"food-{field}"),
-        "area": Area.objects.create(name="Area", area_type="city"),
         "title": "Product",
         "price": Decimal("1.00"),
         "quantity_available": Decimal("1.000"),
         "quantity_unit": "unit",
-        "latitude": Decimal("9.030000"),
-        "longitude": Decimal("38.740000"),
+        "location_details": "Near the market",
         "duration_minutes": 60,
         "expires_at": timezone.now(),
     }
