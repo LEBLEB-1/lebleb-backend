@@ -1,7 +1,4 @@
-from decimal import Decimal
-
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -39,33 +36,12 @@ class Listing(UUIDModel):
         on_delete=models.PROTECT,
         related_name="listings",
     )
-    area = models.ForeignKey(
-        "locations.Area",
-        on_delete=models.PROTECT,
-        related_name="listings",
-    )
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     quantity_available = models.DecimalField(max_digits=12, decimal_places=3)
     quantity_unit = models.CharField(max_length=30)
-    latitude = models.DecimalField(
-        max_digits=9,
-        decimal_places=6,
-        validators=[
-            MinValueValidator(Decimal("-90")),
-            MaxValueValidator(Decimal("90")),
-        ],
-    )
-    longitude = models.DecimalField(
-        max_digits=9,
-        decimal_places=6,
-        validators=[
-            MinValueValidator(Decimal("-180")),
-            MaxValueValidator(Decimal("180")),
-        ],
-    )
-    location_details = models.CharField(max_length=250, blank=True)
+    location_details = models.CharField(max_length=250)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -100,14 +76,6 @@ class Listing(UUIDModel):
             models.CheckConstraint(
                 condition=Q(duration_minutes__in=ALLOWED_LISTING_DURATIONS),
                 name="listing_duration_allowed",
-            ),
-            models.CheckConstraint(
-                condition=Q(latitude__gte=-90) & Q(latitude__lte=90),
-                name="listing_latitude_valid",
-            ),
-            models.CheckConstraint(
-                condition=Q(longitude__gte=-180) & Q(longitude__lte=180),
-                name="listing_longitude_valid",
             ),
         ]
 
