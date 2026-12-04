@@ -76,7 +76,7 @@ def review_seller_application(
             code="seller_application_not_found",
         ) from exc
 
-    if reviewer.pk == application.user_id:
+    if reviewer.pk == application.user_id and not reviewer.is_superuser:
         raise PermissionDenied("You cannot review your own seller application.")
     if application.status != SellerApplication.Status.PENDING:
         raise Conflict(
@@ -162,3 +162,33 @@ def review_seller_application(
         reason=rejection_reason if decision == "reject" else review_notes,
     )
     return application
+
+
+@transaction.atomic
+def change_seller_profile_status(profile_id, actor, target_status, reason):
+    try:
+        profile = SellerProfile.objects.select_for_update().get(pk=profile_id)
+    except SellerProfile.DoesNotExist as exc:
+        raise NotFound("Seller profile not found.", code="seller_not_found") from exc
+
+    if target_status == SellerProfile.ApprovalStatus.SUSPENDED:
+        if profile.approval_status != SellerProfile.ApprovalStatus.APPROVED:
+            raise Conflict("Only approved sellers can be suspended.")
+        action = "seller.suspended"
+    elif target_status == SellerProfile.ApprovalStatus.APPROVED:
+        if profile.approval_status != SellerProfile.ApprovalStatus.SUSPENDED:
+            raise Conflict("Only suspended sellers can be reinstated.")
+        action = "seller.reinstated"
+    else:
+        raise ValueError(f"Unsupported seller status: {target_status}")
+
+    profile.approval_status = target_status
+    profile.save(update_fields=("approval_status", "updated_at"))
+    AuditEvent.objects.create(
+        actor=actor,
+        action=action,
+        target_type="seller_profile",
+        target_id=profile.pk,
+        reason=reason,
+    )
+    return profile
