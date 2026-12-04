@@ -23,7 +23,8 @@ class SellerProfileViewSet(APIErrorResponseMixin, ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     serializer_class = SellerProfileSerializer
     queryset = SellerProfile.objects.filter(
-        approval_status=SellerProfile.ApprovalStatus.APPROVED
+        approval_status=SellerProfile.ApprovalStatus.APPROVED,
+        user__is_active=True,
     ).select_related("user", "area")
 
 
