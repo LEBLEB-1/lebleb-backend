@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 env = environ.Env()
+# Read local .env file if it exists
 env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
@@ -86,16 +88,18 @@ DATABASES = {
     }
 }
 
-# 2. Dynamic Production Connection Override via Render DATABASE_URL
-if env("DATABASE_URL", default=None):
+# 2. Dynamic Connection Parsing (Bypasses .env wrapper loops)
+prod_db_url = os.environ.get("DATABASE_URL")
+
+if prod_db_url:
     DATABASES["default"].update(
-        dj_database_url.config(
-            env_var="DATABASE_URL",
+        dj_database_url.parse(
+            prod_db_url,
             conn_max_age=env.int("DB_CONN_MAX_AGE", default=60),
             ssl_require=True
         )
     )
-    # Ensure correct dynamic engine parsing if PostGIS/GIS options are active in production
+    # Re-apply correct dynamic layer engine engine matching for GIS features
     DATABASES["default"]["ENGINE"] = (
         "django.contrib.gis.db.backends.postgis"
         if ENABLE_GIS
