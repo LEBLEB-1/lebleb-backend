@@ -2,7 +2,6 @@ from django.db import models
 
 from apps.common.models import UUIDModel
 
-
 class Category(UUIDModel):
     parent = models.ForeignKey(
         "self",

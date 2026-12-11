@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .roles import MODERATORS, PLATFORM_ADMINS
@@ -30,6 +31,7 @@ class ManagedUserSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_roles(self, user):
         return list(user.groups.order_by("name").values_list("name", flat=True))
 
