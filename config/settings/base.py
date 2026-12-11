@@ -2,7 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
-
+import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -68,6 +68,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+# 1. Base Local Configuration Structure
 DATABASES = {
     "default": {
         "ENGINE": (
@@ -84,6 +85,22 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
     }
 }
+
+# 2. Dynamic Production Connection Override via Render DATABASE_URL
+if env("DATABASE_URL", default=None):
+    DATABASES["default"].update(
+        dj_database_url.config(
+            env_var="DATABASE_URL",
+            conn_max_age=env.int("DB_CONN_MAX_AGE", default=60),
+            ssl_require=True
+        )
+    )
+    # Ensure correct dynamic engine parsing if PostGIS/GIS options are active in production
+    DATABASES["default"]["ENGINE"] = (
+        "django.contrib.gis.db.backends.postgis"
+        if ENABLE_GIS
+        else "django.db.backends.postgresql"
+    )
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -132,10 +149,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
         "user": "120/min",
-        "register": "100/hour",  # Increased from 3/hour for testing
-        "login": "60/min",       # Increased from 5/min for testing
+        "register": "100/hour",
+        "login": "60/min",
     },
-
 }
 
 SIMPLE_JWT = {
